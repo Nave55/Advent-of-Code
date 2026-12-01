@@ -8,7 +8,7 @@
       (array/push out [x 1])))
   out)
 
-(defn day1 [&]
+(defn main [&]
   (def counts
     (->> "input/day01.txt"
          (slurp)
@@ -23,5 +23,3 @@
 
   (print "Part 1: " (product (array/slice counts 0 3)))
   (print "Part 2: " (product (array/slice counts -4))))
-
-(defn main [&] (day1))
