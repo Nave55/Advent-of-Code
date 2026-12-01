@@ -3,7 +3,7 @@ import Data.Ord (Down (..), comparing)
 
 counts :: [String] -> [(Int, Int)]
 counts con =
-  [(x, length (x:xs)) | (x:xs) <- group $ sort $ map (read @Int) con]
+  [(x, length ttl) | ttl@(x:_) <- group $ sort $ map (read @Int) con]
 
 sortByCountDesc :: [(Int, Int)] -> [(Int, Int)]
 sortByCountDesc = sortBy (comparing (Down . snd))
