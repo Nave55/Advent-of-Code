@@ -1,4 +1,7 @@
-(defn counts [xs] (seq [[k v] :pairs xs] [k (length v)]))
+(defn sortFreq [xs] (map first (sorted-by |(- ($ 1)) xs)))
+
+(defn counts [xs]
+  (sortFreq (seq [[k v] :pairs (group-by identity xs)] [k (length v)])))
 
 (defn main [&]
   (def s_vals
@@ -7,10 +10,7 @@
          (string/split "\n")
          (map string/trimr)
          (map scan-number)
-         (group-by identity)
-         (counts)
-         (sorted-by |(- ($ 1)))
-         (map first)))
+         (counts)))
 
   (print "Part 1: " (product (array/slice s_vals 0 3)))
   (print "Part 2: " (product (array/slice s_vals -4))))
