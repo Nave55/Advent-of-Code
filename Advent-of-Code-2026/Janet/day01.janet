@@ -1,5 +1,4 @@
-(defn counts [xs]
-  (seq [[k v] :pairs (group-by identity xs)] [k (length v)]))
+(defn counts [xs] (seq [[k v] :pairs xs] [k (length v)]))
 
 (defn main [&]
   (def s_vals
@@ -8,6 +7,7 @@
          (string/split "\n")
          (map string/trimr)
          (map scan-number)
+         (group-by identity)
          (counts)
          (sorted-by |(- ($ 1)))
          (map first)))
