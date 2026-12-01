@@ -1,11 +1,5 @@
 (defn counts [xs]
-  (let [mp @{}
-        arr @[]]
-    (each i xs
-      (put mp i (if (mp i) (+ (mp i) 1) 0)))
-
-    (loop [[k v] :pairs mp] (array/push arr [k v]))
-    arr))
+  (seq [[k v] :pairs (group-by identity xs)] [k (length v)]))
 
 (defn main [&]
   (def s_vals
