@@ -4,7 +4,7 @@
     (each i xs
       (if (mp i)
         (put mp i (+ (mp i) 1))
-        (put mp i 1)))
+        (put mp i 0)))
 
     (loop [[k v] :pairs mp] (array/push arr [k v]))
     arr))
@@ -15,9 +15,7 @@
          (slurp)
          (string/split "\n")
          (map string/trimr)
-         (filter |(not (empty? $)))
          (map scan-number)
-         (sort)
          (rle)
          (sorted-by |(- ($ 1)))
          (map first)))
