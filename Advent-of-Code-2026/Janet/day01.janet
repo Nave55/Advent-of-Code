@@ -1,4 +1,4 @@
-(defn rle [xs]
+(defn counts [xs]
   (let [mp @{}
         arr @[]]
     (each i xs
@@ -14,7 +14,7 @@
          (string/split "\n")
          (map string/trimr)
          (map scan-number)
-         (rle)
+         (counts)
          (sorted-by |(- ($ 1)))
          (map first)))
 
