@@ -8,7 +8,7 @@
     arr))
 
 (defn main [&]
-  (def counts
+  (def s_vals
     (->> "input/day01.txt"
          (slurp)
          (string/split "\n")
@@ -18,5 +18,5 @@
          (sorted-by |(- ($ 1)))
          (map first)))
 
-  (print "Part 1: " (product (array/slice counts 0 3)))
-  (print "Part 2: " (product (array/slice counts -4))))
+  (print "Part 1: " (product (array/slice s_vals 0 3)))
+  (print "Part 2: " (product (array/slice s_vals -4))))
