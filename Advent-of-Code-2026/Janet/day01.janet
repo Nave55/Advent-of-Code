@@ -2,9 +2,7 @@
   (let [mp @{}
         arr @[]]
     (each i xs
-      (if (mp i)
-        (put mp i (+ (mp i) 1))
-        (put mp i 0)))
+      (put mp i (if (mp i) (+ (mp i) 1) 0)))
 
     (loop [[k v] :pairs mp] (array/push arr [k v]))
     arr))
