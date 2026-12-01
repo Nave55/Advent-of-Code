@@ -1,5 +1,5 @@
 import Data.List (group, sort, sortOn)
-import Data.Ord (Down (..), comparing)
+import Data.Ord (Down (..))
 
 counts :: [String] -> [(Int, Int)]
 counts con =
