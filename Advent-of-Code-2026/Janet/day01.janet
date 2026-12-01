@@ -9,16 +9,17 @@
   out)
 
 (defn day1 [&]
-  (def input
+  (def counts
     (->> "input/day01.txt"
          (slurp)
          (string/split "\n")
          (map string/trimr)
          (filter |(not (empty? $)))
          (map scan-number)
-         (sort)))
-
-  (def counts (map first (sorted-by |(- ($ 1)) (rle input))))
+         (sort)
+         (rle)
+         (sorted-by |(- ($ 1)))
+         (map first)))
 
   (print "Part 1: " (product (array/slice counts 0 3)))
   (print "Part 2: " (product (array/slice counts -4))))
