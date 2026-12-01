@@ -1,7 +1,7 @@
-(defn sortFreq [xs] (map first (sorted-by |(- ($ 1)) xs)))
+(defn sort-by-freq [xs] (map first (sorted-by |(- ($ 1)) xs)))
 
 (defn counts [xs]
-  (sortFreq (seq [[k v] :pairs (group-by identity xs)] [k (length v)])))
+  (sort-by-freq (seq [[k v] :pairs (group-by identity xs)] [k (length v)])))
 
 (defn main [&]
   (def s_vals
