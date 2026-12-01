@@ -1,16 +1,15 @@
 import Data.List (group, sort, sortOn)
 import Data.Ord (Down (..))
 
-counts :: [String] -> [(Int, Int)]
-counts con =
-  [(x, length ttl) | ttl@(x:_) <- group $ sort $ map (read @Int) con]
-
 sortByFreq :: [(Int, Int)] -> [Int]
 sortByFreq = map fst . sortOn (Down . snd)
 
+counts :: [String] -> [Int]
+counts con =
+  sortByFreq [(x, length ttl) | ttl@(x:_) <- group $ sort $ map read con]
+
 main :: IO ()
 main = do
-  con <- lines <$> readFile "day01.txt"
-  let sortedVals = sortByFreq $ counts con
+  sortedVals <- counts . lines <$> readFile "day01.txt"
   print (product (take 3 sortedVals))
   print (product (take 3 (reverse sortedVals)))
