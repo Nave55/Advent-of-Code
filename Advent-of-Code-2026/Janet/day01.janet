@@ -1,12 +1,13 @@
 (defn rle [xs]
-  (def out @[])
-  (loop [x :in xs
-         :let [n (length out)
-               prev (if (> n 0) (out (- n 1)) nil)]]
-    (if (and prev (= (prev 0) x))
-      (set (out (- n 1)) [(prev 0) (+ (prev 1) 1)])
-      (array/push out [x 1])))
-  out)
+  (let [mp @{}
+        arr @[]]
+    (each i xs
+      (if (mp i)
+        (put mp i (+ (mp i) 1))
+        (put mp i 1)))
+
+    (loop [[k v] :pairs mp] (array/push arr [k v]))
+    arr))
 
 (defn main [&]
   (def counts
