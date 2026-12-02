@@ -11,5 +11,5 @@ counts con =
 main :: IO ()
 main = do
   sortedVals <- counts . lines <$> readFile "day01.txt"
-  print (product (take 3 sortedVals))
-  print (product (take 3 (reverse sortedVals)))
+  putStrLn $ "Part 1: " ++ show (product (take 3 sortedVals))
+  putStrLn $ "Part 2: " ++ show (product (take 3 (reverse sortedVals)))
