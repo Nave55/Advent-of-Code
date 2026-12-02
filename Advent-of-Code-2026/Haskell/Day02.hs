@@ -28,7 +28,7 @@ decrement :: Eq a => a -> [(a, Int)] -> [(a, Int)]
 decrement target = map (\(k, n) -> if k == target then (k, max 0 (n - 1)) else (k, n))
 
 pt1 :: String -> Int
-pt1 input = totalDist 0 (map colors (filter (`elem` "roygbv") input))
+pt1 input = totalDist 0 (map colors input)
 
 pt2 :: String -> Int
 pt2 input = totalDist 0 (go 0 initCounts)
