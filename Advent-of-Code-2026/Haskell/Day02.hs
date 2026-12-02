@@ -34,7 +34,6 @@ pt2 :: String -> Int
 pt2 input = totalDist 0 (go 0 initCounts)
   where
     initCounts = frequency (map colors input)
-
     go cur cs =
       case [ c | (c, n) <- cs, n > 0 ] of
         []    -> []
