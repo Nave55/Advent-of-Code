@@ -16,7 +16,6 @@
 
 (defn pt2 [&]
   (def counts (frequencies (map |(colors (string/from-bytes $)) input)))
-  (def best-c (max-of (keys counts)))
   (var cur 0)
   (var total 0)
 
