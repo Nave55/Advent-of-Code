@@ -6,9 +6,8 @@
   (loop [x :range [0 rows] :let [row (input x)]
          y :range [0 (length row)]
          :when (= (row y) 35)]
-    (def pt [x y])
-    (array/push pts pt)
-    (put grid pt true))
+    (array/push pts [x y])
+    (put grid [x y] true))
   {:pts pts :grid grid :rows rows :cols cols})
 
 (defn has-pt? [{:grid grid :rows rows :cols cols} x y]
@@ -21,14 +20,12 @@
   (loop [i :range [0 n-pts] :let [[x y] (pts i)]
          j :range [(+ i 1) n-pts] :let [[x2 y2] (pts j)]
          :when (and (= x x2) (> y2 y))]
-    (def n (- y2 y))
-    (def x3 (+ x n))
+    (def x3 (+ x (- y2 y)))
     (when (and (< x3 rows)
                (has-pt? state x3 y)
                (has-pt? state x3 y2))
       (++ total)))
-  (print "Part 1: " total)
-  total)
+  (print "Part 1: " total))
 
 (defn pt2 [state]
   (def {:pts pts} state)
@@ -46,9 +43,7 @@
     (when (and (has-pt? state (- mx hy) (+ my hx))
                (has-pt? state (+ mx hy) (- my hx)))
       (++ diags)))
-  (def total (div diags 2))
-  (print "Part 2: " total)
-  total)
+  (print "Part 2: " (div diags 2)))
 
 (defn main [&]
   (def state
