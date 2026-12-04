@@ -18,12 +18,11 @@
 
 (defn min-instructions [barcode]
   (def n (length barcode))
-  (var ans n)
-  (for l 1 (+ 1 n)
-    (when (valid-period? barcode l)
-      (set ans l)
-      (break)))
-  ans)
+  (label done
+    (for l 1 (+ 1 n)
+      (when (valid-period? barcode l)
+        (return done l)))
+    n))
 
 (defn part1 [raw]
   (->> (string/split "\n" raw)
