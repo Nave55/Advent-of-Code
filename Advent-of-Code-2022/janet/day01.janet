@@ -4,7 +4,7 @@
          (slurp)
          (string/split "\n")
          (map string/trimr)
-         (map |(if (= $ "") 0 (or (scan-number $) 0)))
+         (map |(if (= $ "") 0 (scan-number $)))
          (partition-by |(> $ 0))
          (filter |(> (first $) 0))
          (map sum)
