@@ -1,19 +1,11 @@
-(def line-peg
-  (peg/compile
-    ~{:main (* (opt :ws) (+ :at :offset :between) (opt :ws) -1)
-      :ws (some (set " \t\r"))
-      :name (<- :w+)
-      :num (/ (<- (* (? (set "+-")) :d+)) ,scan-number)
-      :at (/ (* :name " is at " :num "," :num) ,|[:at $0 $1 $2])
-      :offset (/ (* :name " is " :num "," :num " from " :name) ,|[:offset $0 $1 $2 $3])
-      :between (/ (* :name " is between " :name " and " :name) ,|[:between $0 $1 $2])}))
-
-(defn parse-rules [text]
-  (seq [raw :in (string/split "\n" text)
-        :let [m (peg/match line-peg raw)]
-        :when m
-        :let [[rule] m]]
-    rule))
+(def peg
+  ~{:main (split "\n" (* (? :ws) (+ :at :offset :between) (? :ws) -1))
+    :ws (some (set " \t\r"))
+    :name (<- :w+)
+    :num (/ (<- (* (? (set "+-")) :d+)) ,scan-number)
+    :at (/ (* :name " is at " :num "," :num) ,|[:at $0 $1 $2])
+    :offset (/ (* :name " is " :num "," :num " from " :name) ,|[:offset $0 $1 $2 $3])
+    :between (/ (* :name " is between " :name " and " :name) ,|[:between $0 $1 $2])})
 
 (defn collect-names [rules]
   (def seen @{})
@@ -115,12 +107,13 @@
       (put coords name [(in xs name) (in ys name)])))
   coords)
 
-(defn print-solution [coords target pt]
-  (def [x y] (coords target)) (printf "Part %d: %s is at loc %g,%g" pt target x y))
-
 (defn main [& args]
-  (def input-path "input/day07.txt")
-  (def rules (parse-rules (slurp input-path)))
-  (def coords (resolve-all rules))
-  (print-solution coords "SHOVEL" 1)
-  (print-solution coords "X" 2))
+  (def coords
+    (->> "input/day07.txt"
+         (slurp)
+         (string/trim)
+         (peg/match peg)
+         (resolve-all)))
+
+  (each t ["SHOVEL" "X"]
+    (def [x y] (coords t)) (printf "%s - %g,%g" t x y)))
