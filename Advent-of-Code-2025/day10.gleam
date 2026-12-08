@@ -1,6 +1,10 @@
+import gleam/deque
 import gleam/int
 import gleam/io
 import gleam/list
+import gleam/option.{type Option, None, Some}
+import gleam/result
+import gleam/set
 import gleam/string
 import simplifile
 
@@ -13,104 +17,6 @@ pub type LLI =
 pub type Data {
   Data(indicator: Int, target: LI, buttons: LLI)
 }
-
-pub fn main() {
-  let con = parse_input("input/day10.txt")
-  let pt1 = solution1(con) |> int.to_string
-  let assert Ok(pt2) = solution2(con)
-  io.println("Part 1: " <> pt1 <> "\nPart 2: " <> int.to_string(pt2.0))
-}
-
-fn bits_to_int(bits: List(Int)) -> Int {
-  list.fold(bits, 0, fn(acc, bit) { acc * 2 + bit })
-}
-
-fn int_pow(base: Int, exp: Int) -> Int {
-  case exp {
-    0 -> 1
-    _ -> list.fold(list.range(1, exp), 1, fn(acc, _) { acc * base })
-  }
-}
-
-fn index_to_value(indices: List(Int), n: Int) -> List(Int) {
-  list.map(indices, fn(i) { int_pow(2, n - 1 - i) })
-}
-
-fn parse_int_list(s: String) -> List(Int) {
-  s
-  |> string.slice(1, string.length(s) - 2)
-  |> string.split(",")
-  |> list.filter_map(int.parse)
-}
-
-fn parse_indicator(s: String) -> Int {
-  s
-  |> string.slice(1, string.length(s) - 2)
-  |> string.to_graphemes
-  |> list.map(fn(ch) {
-    case ch {
-      "." -> 0
-      _ -> 1
-    }
-  })
-  |> bits_to_int
-}
-
-fn parse_input(path: String) -> List(Data) {
-  let assert Ok(con) = simplifile.read(path)
-
-  con
-  |> string.trim_end
-  |> string.split("\r\n")
-  |> list.map(fn(line) {
-    let assert Ok(#(indicator_str, rest)) = string.split_once(line, " ")
-    let parts = string.split(rest, " ")
-    let assert Ok(volt_str) = list.last(parts)
-    let button_strs = list.take(parts, list.length(parts) - 1)
-    let indicator = parse_indicator(indicator_str)
-    let buttons = list.map(button_strs, fn(b) { parse_int_list(b) })
-    let voltage = parse_int_list(volt_str)
-
-    Data(indicator, voltage, buttons)
-  })
-}
-
-fn comb_sets(data: Data, curr_comb: Int) -> LLI {
-  data.buttons
-  |> list.map(fn(y) { index_to_value(y, list.length(data.target)) })
-  |> list.combinations(curr_comb)
-  |> list.map(list.flatten)
-}
-
-fn xor_all(xs: List(Int)) -> Int {
-  list.fold(xs, 0, int.bitwise_exclusive_or)
-}
-
-fn press_buttons(data: Data, max_comb: Int, curr_comb: Int) -> Result(Int, Nil) {
-  let found =
-    data
-    |> comb_sets(curr_comb)
-    |> list.any(fn(xs) { xor_all(xs) == data.indicator })
-
-  case found {
-    True -> Ok(curr_comb)
-    False ->
-      case curr_comb == max_comb {
-        True -> Error(Nil)
-        False -> press_buttons(data, max_comb, curr_comb + 1)
-      }
-  }
-}
-
-fn solution1(lst: List(Data)) -> Int {
-  use acc, x <- list.fold(lst, 0)
-  case press_buttons(x, list.length(x.buttons), 1) {
-    Ok(val) -> acc + val
-    _ -> acc
-  }
-}
-
-// -------------- Part 2 -------------------
 
 pub type LB =
   List(Bool)
@@ -127,16 +33,151 @@ pub type LLR =
 pub type TII =
   #(Int, Int, Int)
 
-pub type Node {
-  Node(buttons: LLI, target: LI)
-}
-
-fn lcm(a: Int, b: Int) -> Int {
-  case a == 0 || b == 0 {
-    True -> 0
-    False -> int.absolute_value(a * b) / gcd(a, b)
+pub fn main() {
+  let con = parse_input("input/day10.txt")
+  let pt1 = solution1(con) |> int.to_string
+  case solution2(con) {
+    Ok(#(pt2_total, _)) ->
+      io.println("Part 1: " <> pt1 <> "\nPart 2: " <> int.to_string(pt2_total))
+    Error(bad_data) ->
+      io.println(
+        "Part 1: " <> pt1 <> "\nPart 2 failed on: " <> string.inspect(bad_data),
+      )
   }
 }
+
+fn bits_to_int(bits: List(Int)) -> Int {
+  list.fold(bits, 0, fn(acc, bit) { acc * 2 + bit })
+}
+
+fn button_to_mask(indices: List(Int), width: Int) -> Int {
+  list.fold(indices, 0, fn(acc, i) {
+    let shift = width - 1 - i
+    case shift >= 0 {
+      True -> int.bitwise_or(acc, int.bitwise_shift_left(1, shift))
+      False -> acc
+    }
+  })
+}
+
+fn parse_int_list(s: String) -> List(Int) {
+  let len = string.length(s)
+  case len > 2 {
+    True ->
+      s
+      |> string.slice(1, len - 2)
+      |> string.split(",")
+      |> list.filter_map(fn(part) { int.parse(string.trim(part)) })
+    False -> []
+  }
+}
+
+fn parse_indicator(s: String) -> Int {
+  let len = string.length(s)
+  let inner = case len > 2 {
+    True -> string.slice(s, 1, len - 2)
+    False -> ""
+  }
+  inner
+  |> string.to_graphemes
+  |> list.map(fn(ch) {
+    case ch {
+      "." -> 0
+      _ -> 1
+    }
+  })
+  |> bits_to_int
+}
+
+fn parse_input(path: String) -> List(Data) {
+  let assert Ok(con) = simplifile.read(path)
+
+  con
+  |> string.replace("\r\n", "\n")
+  |> string.trim_end
+  |> string.split("\n")
+  |> list.filter(fn(line) { string.trim(line) != "" })
+  |> list.map(fn(line) {
+    let assert Ok(#(indicator_str, rest)) = string.split_once(line, " ")
+    let parts =
+      string.split(rest, " ")
+      |> list.filter(fn(p) { p != "" })
+    let assert Ok(volt_str) = list.last(parts)
+    let button_strs = list.take(parts, list.length(parts) - 1)
+    let indicator = parse_indicator(indicator_str)
+    let buttons = list.map(button_strs, parse_int_list)
+    let voltage = parse_int_list(volt_str)
+
+    Data(indicator: indicator, target: voltage, buttons: buttons)
+  })
+}
+
+fn bfs_xor(
+  queue: deque.Deque(#(Int, Int)),
+  visited: set.Set(Int),
+  masks: List(Int),
+  target: Int,
+) -> Result(Int, Nil) {
+  case deque.pop_front(queue) {
+    Error(_) -> Error(Nil)
+    Ok(#(#(state, steps), rest)) -> {
+      let next_steps = steps + 1
+      let #(next_q, next_vis, found) =
+        list.fold(masks, #(rest, visited, False), fn(acc, mask) {
+          let #(q, vis, done) = acc
+          case done {
+            True -> acc
+            False -> {
+              let next_state = int.bitwise_exclusive_or(state, mask)
+              case next_state == target {
+                True -> #(q, vis, True)
+                False ->
+                  case set.contains(vis, next_state) {
+                    True -> acc
+                    False -> #(
+                      deque.push_back(q, #(next_state, next_steps)),
+                      set.insert(vis, next_state),
+                      False,
+                    )
+                  }
+              }
+            }
+          }
+        })
+
+      case found {
+        True -> Ok(next_steps)
+        False -> bfs_xor(next_q, next_vis, masks, target)
+      }
+    }
+  }
+}
+
+fn press_buttons_part1(data: Data) -> Result(Int, Nil) {
+  let width = list.length(data.target)
+  let masks = list.map(data.buttons, button_to_mask(_, width))
+
+  case data.indicator == 0 {
+    True -> Ok(0)
+    False ->
+      bfs_xor(
+        deque.from_list([#(0, 0)]),
+        set.from_list([0]),
+        masks,
+        data.indicator,
+      )
+  }
+}
+
+fn solution1(lst: List(Data)) -> Int {
+  use acc, x <- list.fold(lst, 0)
+  case press_buttons_part1(x) {
+    Ok(val) -> acc + val
+    Error(_) -> acc
+  }
+}
+
+// -------------- Part 2 -------------------
 
 fn gcd(a: Int, b: Int) -> Int {
   let a = int.absolute_value(a)
@@ -147,12 +188,10 @@ fn gcd(a: Int, b: Int) -> Int {
   }
 }
 
-fn ceil_abs(n: Int, d: Int) -> Int {
-  let an = int.absolute_value(n)
-  let ad = int.absolute_value(d)
-  case ad == 0 {
+fn lcm(a: Int, b: Int) -> Int {
+  case a == 0 || b == 0 {
     True -> 0
-    False -> { an + ad - 1 } / ad
+    False -> int.absolute_value(a * b) / gcd(a, b)
   }
 }
 
@@ -163,6 +202,7 @@ fn free_indices(flags: LB) -> LI {
       False -> acc
     }
   })
+  |> list.reverse
 }
 
 fn normalize_rat(r: Rat) -> Rat {
@@ -216,8 +256,7 @@ fn rat_div(a: Rat, b: Rat) -> Rat {
 }
 
 fn rat_is_zero(a: Rat) -> Bool {
-  let #(n, _) = a
-  n == 0
+  a.0 == 0
 }
 
 fn rat_is_integer(a: Rat) -> Bool {
@@ -231,9 +270,13 @@ fn rat_to_int(a: Rat) -> Int {
 }
 
 fn nth_or(xs: List(a), i: Int, default: a) -> a {
-  case list.drop(xs, i) {
-    [] -> default
-    [x, ..] -> x
+  case i < 0 {
+    True -> default
+    False ->
+      case list.drop(xs, i) {
+        [] -> default
+        [x, ..] -> x
+      }
   }
 }
 
@@ -246,82 +289,23 @@ fn replace_elem(xs: List(a), i: Int, v: a) -> List(a) {
   })
 }
 
-fn build_congruences(
-  mat: List(List(Rat)),
-  free_ixs: LI,
-) -> List(#(Int, List(Rat), Int)) {
-  let height = list.length(mat)
-  let width = case height == 0 {
-    True -> 0
-    False -> list.length(nth_or(mat, 0, []))
-  }
-
-  list.map(mat, fn(row) {
-    let denoms =
-      list.map(free_ixs, fn(fcol) { nth_or(row, fcol, rat_zero()).1 })
-      |> list.append([nth_or(row, width - 1, rat_zero()).1])
-
-    let modulus =
-      list.fold(denoms, 1, fn(acc, d) {
-        case d == 0 {
-          True -> acc
-          False -> lcm(acc, int.absolute_value(d))
-        }
-      })
-
-    case modulus == 0 {
-      True -> #(0, [], 0)
-      False -> {
-        let coeffs =
-          list.index_map(free_ixs, fn(fcol, k) {
-            let #(an, ad) = nth_or(row, fcol, rat_zero())
-            let coeff = an * { modulus / ad }
-            let coeff_modulus = { { coeff % modulus } + modulus } % modulus
-            #(k, coeff_modulus)
-          })
-
-        let #(rn, rd) = nth_or(row, width - 1, rat_zero())
-        let rhs_int = rn * { modulus / rd }
-        let rhs_modulus = { { rhs_int % modulus } + modulus } % modulus
-
-        #(modulus, coeffs, rhs_modulus)
-      }
-    }
-  })
-  |> list.filter(fn(c) {
-    case c {
-      #(0, _, _) -> False
-      #(_modulus, coeffs, rhs_modulus) -> {
-        let any_nonzero = list.any(coeffs, fn(p) { p.1 != 0 })
-        any_nonzero || rhs_modulus != 0
-      }
-    }
-  })
-}
-
 fn replace_row_rat(matrix: LLR, r: Int, row: LR) -> LLR {
-  list.index_map(matrix, fn(old, i) {
-    case i == r {
-      True -> row
-      False -> old
-    }
-  })
+  replace_elem(matrix, r, row)
 }
 
 fn build_matrix_rat(target: LI, buttons: LLI) -> LLR {
   let height = list.length(target)
   let width = list.length(buttons) + 1
   let zeros_row = list.repeat(rat_zero(), width)
-  let mut_mat = list.repeat(zeros_row, height)
+  let init_mat = list.repeat(zeros_row, height)
 
   let with_cols =
     list.index_map(buttons, fn(col, ind) {
       list.map(col, fn(row_i) { #(row_i, ind) })
     })
     |> list.flatten
-    |> list.fold(mut_mat, fn(m, pair) {
-      let row_i = pair.0
-      let col_j = pair.1
+    |> list.fold(init_mat, fn(m, pair) {
+      let #(row_i, col_j) = pair
       let row = nth_or(m, row_i, zeros_row)
       let new_row = replace_elem(row, col_j, rat_from_int(1))
       replace_row_rat(m, row_i, new_row)
@@ -359,7 +343,13 @@ fn normalize_pivot_row(mat: LLR, row: Int, col: Int) -> LLR {
   }
 }
 
-fn reduce_row_rat(mat: LLR, height: Int, width: Int, row: Int, col: Int) -> LLR {
+fn reduce_row_rat(
+  mat: LLR,
+  height: Int,
+  width: Int,
+  row: Int,
+  col: Int,
+) -> LLR {
   let mat1 = normalize_pivot_row(mat, row, col)
   let norm_row = nth_or(mat1, row, [])
   list.index_map(list.range(0, height - 1), fn(_, i) {
@@ -394,12 +384,8 @@ fn row_max_rat(matrix: LLR, start_row: Int, col: Int, height: Int) -> Int {
     let val = nth_or(nth_or(matrix, i, []), col, rat_zero())
     case acc {
       #(_, bv) ->
-        case rat_is_zero(bv) {
-          True ->
-            case !rat_is_zero(val) {
-              True -> #(i, val)
-              False -> acc
-            }
+        case rat_is_zero(bv) && !rat_is_zero(val) {
+          True -> #(i, val)
           False -> acc
         }
     }
@@ -478,7 +464,7 @@ fn reduced_form_rat(target: LI, buttons: LLI) -> #(LLR, LB) {
   #(mat, free_cols)
 }
 
-fn find_lead_rows(mat: LLR) -> LR {
+fn find_lead_rows(mat: LLR) -> List(#(Int, Int)) {
   list.index_map(mat, fn(row, r) {
     let lc = leading_col_rat(row)
     case lc {
@@ -489,27 +475,11 @@ fn find_lead_rows(mat: LLR) -> LR {
   |> list.flatten
 }
 
-fn row_for_col(lead_rows: LR, col: Int) -> Int {
-  list.find(lead_rows, fn(pair) { pair.0 == col })
-  |> fn(x) {
-    case x {
-      Ok(#(_, r)) -> r
-      Error(_) -> -1
-    }
+fn row_for_col(lead_rows: List(#(Int, Int)), col: Int) -> Int {
+  case list.find(lead_rows, fn(pair) { pair.0 == col }) {
+    Ok(#(_, r)) -> r
+    Error(_) -> -1
   }
-}
-
-fn free_pos(free_ixs: LI, col: Int) -> Int {
-  list.index_fold(free_ixs, 0, fn(acc, x, i) {
-    case acc {
-      0 ->
-        case x == col {
-          True -> i
-          False -> 0
-        }
-      _ -> acc
-    }
-  })
 }
 
 fn compute_presses_from_rat(
@@ -528,11 +498,27 @@ fn compute_presses_from_rat(
 
   let presses_res =
     list.range(0, num_buttons - 1)
-    |> list.index_map(fn(_, col) {
+    |> list.map(fn(col) {
       case nth_or(free_cols, col, False) {
         True -> {
-          let pos = free_pos(free_ixs, col)
-          Ok(nth_or(vars, pos, 0))
+          let free_pos_opt =
+            list.index_fold(free_ixs, None, fn(acc, fcol, idx) {
+              case acc {
+                Some(_) -> acc
+                None ->
+                  case fcol == col {
+                    True -> Some(idx)
+                    False -> None
+                  }
+              }
+            })
+          case free_pos_opt {
+            Some(pos) -> Ok(nth_or(vars, pos, 0))
+            None ->
+              Error(
+                "free column index not found for col " <> int.to_string(col),
+              )
+          }
         }
         False -> {
           let r = row_for_col(lead_rows, col)
@@ -547,7 +533,7 @@ fn compute_presses_from_rat(
                   let x = rat_from_int(nth_or(vars, k, 0))
                   rat_mul(a, x)
                 })
-                |> list.fold(rat_zero(), fn(acc, v) { rat_add(acc, v) })
+                |> list.fold(rat_zero(), rat_add)
 
               let val_rat = rat_sub(rhs, sub)
               let coeff = nth_or(row, col, rat_from_int(1))
@@ -581,35 +567,152 @@ fn compute_presses_from_rat(
       }
     })
 
-  let found_err =
-    list.find(presses_res, fn(r) {
-      case r {
-        Ok(_) -> False
-        Error(_) -> True
+  result.all(presses_res)
+}
+
+fn button_upper_bound(button_rows: LI, target: LI) -> Int {
+  case button_rows {
+    [] -> 0
+    _ ->
+      list.fold(button_rows, None, fn(acc, r) {
+        let t = nth_or(target, r, 0)
+        let bound = int.max(0, t)
+        case acc {
+          None -> Some(bound)
+          Some(curr) -> Some(int.min(curr, bound))
+        }
+      })
+      |> option.unwrap(0)
+  }
+}
+
+fn compute_free_bounds(
+  free_ixs: LI,
+  buttons: LLI,
+  target: LI,
+) -> List(#(Int, Int)) {
+  list.map(free_ixs, fn(fcol) {
+    let b_rows = nth_or(buttons, fcol, [])
+    #(0, button_upper_bound(b_rows, target))
+  })
+}
+
+fn build_congruences(
+  mat: LLR,
+  free_ixs: LI,
+) -> List(#(Int, List(#(Int, Int)), Int)) {
+  let height = list.length(mat)
+  let width = case height == 0 {
+    True -> 0
+    False -> list.length(nth_or(mat, 0, []))
+  }
+
+  list.map(mat, fn(row) {
+    let denoms =
+      list.map(free_ixs, fn(fcol) { nth_or(row, fcol, rat_zero()).1 })
+      |> list.append([nth_or(row, width - 1, rat_zero()).1])
+
+    let modulus =
+      list.fold(denoms, 1, fn(acc, d) {
+        case d == 0 {
+          True -> acc
+          False -> lcm(acc, int.absolute_value(d))
+        }
+      })
+
+    case modulus <= 1 {
+      True -> #(0, [], 0)
+      False -> {
+        let coeffs =
+          list.index_map(free_ixs, fn(fcol, k) {
+            let #(an, ad) = nth_or(row, fcol, rat_zero())
+            let coeff = an * { modulus / ad }
+            let coeff_modulus = { { coeff % modulus } + modulus } % modulus
+            #(k, coeff_modulus)
+          })
+
+        let #(rn, rd) = nth_or(row, width - 1, rat_zero())
+        let rhs_int = rn * { modulus / rd }
+        let rhs_modulus = { { rhs_int % modulus } + modulus } % modulus
+
+        #(modulus, coeffs, rhs_modulus)
       }
+    }
+  })
+  |> list.filter(fn(c) {
+    case c {
+      #(0, _, _) -> False
+      #(_modulus, coeffs, rhs_modulus) -> {
+        let any_nonzero = list.any(coeffs, fn(p) { p.1 != 0 })
+        any_nonzero || rhs_modulus != 0
+      }
+    }
+  })
+}
+
+fn build_cong_index(
+  congrs: List(#(Int, List(#(Int, Int)), Int)),
+  free_count: Int,
+) -> #(List(TII), List(List(#(Int, Int)))) {
+  let congs_meta = list.map(congrs, fn(c) { #(c.0, c.2, list.length(c.1)) })
+
+  let congs_by_var_init = list.repeat([], free_count)
+
+  let pairs =
+    list.index_map(congrs, fn(c, cong_idx) {
+      list.map(c.1, fn(p) {
+        let #(var_idx, coeff_mod) = p
+        #(var_idx, #(cong_idx, coeff_mod))
+      })
+    })
+    |> list.flatten
+
+  let congs_by_var =
+    list.fold(pairs, congs_by_var_init, fn(acc, pair) {
+      let #(var_idx, cong_pair) = pair
+      replace_elem(
+        acc,
+        var_idx,
+        list.append(nth_or(acc, var_idx, []), [cong_pair]),
+      )
     })
 
-  case found_err {
-    Ok(err_val) -> {
-      case err_val {
-        Error(msg) -> {
-          echo #("compute_presses_error", msg)
-          Error(msg)
-        }
-        Ok(_) -> Error("unexpected")
+  #(congs_meta, congs_by_var)
+}
+
+fn update_congruences(
+  val: Int,
+  var_idx: Int,
+  congs_meta: List(TII),
+  congs_by_var: List(List(#(Int, Int))),
+  sums: LI,
+  counts: LI,
+) -> #(LI, LI, Bool) {
+  let related = nth_or(congs_by_var, var_idx, [])
+
+  list.fold(related, #(sums, counts, False), fn(acc, pair) {
+    let #(sums_acc, counts_acc, fail_acc) = acc
+    case fail_acc {
+      True -> acc
+      False -> {
+        let #(cong_idx, coeff) = pair
+        let #(modulus, rhs, num_coeffs) =
+          nth_or(congs_meta, cong_idx, #(1, 0, 0))
+
+        let new_sum =
+          { nth_or(sums_acc, cong_idx, 0) + coeff * { val % modulus } }
+          % modulus
+        let new_count = nth_or(counts_acc, cong_idx, 0) + 1
+        let fail_now = new_count == num_coeffs && new_sum != rhs
+
+        #(
+          replace_elem(sums_acc, cong_idx, new_sum),
+          replace_elem(counts_acc, cong_idx, new_count),
+          fail_now,
+        )
       }
     }
-    Error(_) -> {
-      let presses =
-        list.map(presses_res, fn(r) {
-          case r {
-            Ok(v) -> v
-            Error(_) -> 0
-          }
-        })
-      Ok(presses)
-    }
-  }
+  })
 }
 
 fn row_sums_int(buttons: LLI, presses: LI, height: Int) -> LI {
@@ -652,122 +755,6 @@ fn verify_solution(
   }
 }
 
-fn compute_free_bounds(mat: LLR, free_ixs: LI) -> LR {
-  let width = case mat {
-    [] -> 0
-    _ -> list.length(nth_or(mat, 0, []))
-  }
-
-  list.map(free_ixs, fn(fcol) {
-    let max_est =
-      list.fold(mat, 0, fn(acc, row) {
-        let #(cn, cd) = nth_or(row, fcol, rat_zero())
-        let #(rn, rd) = nth_or(row, width - 1, rat_zero())
-        let val = case cn == 0 {
-          True -> 0
-          False -> ceil_abs(rn * cd, rd * cn)
-        }
-        case val > acc {
-          True -> val
-          False -> acc
-        }
-      })
-
-    let hi_pre = case max_est > 0 {
-      True -> max_est
-      False -> 100
-    }
-
-    let hi = int.min(hi_pre, 200)
-    #(0, hi)
-  })
-}
-
-fn build_cong_index(
-  congrs: List(#(Int, LR, Int)),
-  free_count: Int,
-) -> #(List(TII), LLR) {
-  let congs_meta =
-    list.map(congrs, fn(c) {
-      let modulus = c.0
-      let coeffs = c.1
-      let rhs = c.2
-      #(modulus, rhs, list.length(coeffs))
-    })
-
-  let congs_by_var = list.repeat([], free_count)
-
-  let pairs =
-    list.index_map(congrs, fn(c, cong_idx) {
-      list.map(c.1, fn(p) {
-        let var_idx = p.0
-        let coeff_mod = p.1
-        #(var_idx, #(cong_idx, coeff_mod))
-      })
-    })
-    |> list.flatten
-
-  let congs_by_var =
-    list.fold(pairs, congs_by_var, fn(acc, pair) {
-      let var_idx = pair.0
-      let cong_pair = pair.1
-      replace_elem(
-        acc,
-        var_idx,
-        list.append(nth_or(acc, var_idx, []), [cong_pair]),
-      )
-    })
-
-  #(congs_meta, congs_by_var)
-}
-
-fn update_congruences(
-  val: Int,
-  var_idx: Int,
-  congs_meta: List(TII),
-  congs_by_var: LLR,
-  sums: LI,
-  counts: LI,
-) -> #(LI, LI, Bool) {
-  let related = nth_or(congs_by_var, var_idx, [])
-
-  list.fold(related, #(sums, counts, False), fn(acc, pair) {
-    let #(sums_acc, counts_acc, fail_acc) = acc
-
-    case fail_acc {
-      True -> acc
-      False -> {
-        let cong_idx = pair.0
-        let coeff = pair.1
-        let #(modulus, rhs, num_coeffs) =
-          nth_or(congs_meta, cong_idx, #(1, 0, 0))
-
-        let new_sum =
-          { nth_or(sums_acc, cong_idx, 0) + coeff * { val % modulus } }
-          % modulus
-        let new_count = nth_or(counts_acc, cong_idx, 0) + 1
-        let fail_now = new_count == num_coeffs && new_sum != rhs
-
-        #(
-          list.index_map(sums_acc, fn(x, i) {
-            case i == cong_idx {
-              True -> new_sum
-              False -> x
-            }
-          }),
-          list.index_map(counts_acc, fn(x, i) {
-            case i == cong_idx {
-              True -> new_count
-              False -> x
-            }
-          }),
-          fail_now,
-        )
-      }
-    }
-  })
-}
-
 fn dfs_incremental(
   idx: Int,
   free_count: Int,
@@ -776,34 +763,27 @@ fn dfs_incremental(
   sums: LI,
   counts: LI,
   congs_meta: List(TII),
-  congs_by_var: LLR,
+  congs_by_var: List(List(#(Int, Int))),
   mat: LLR,
   free_cols: LB,
   buttons: LLI,
   target: LI,
-  best: Result(#(LI, Int), String),
+  best: Option(#(LI, Int)),
   num: Int,
-) -> Result(#(LI, Int), String) {
+) -> Option(#(LI, Int)) {
   case idx == free_count {
     True -> {
       case compute_presses_from_rat(mat, free_cols, vars) {
         Ok(presses) -> {
-          case list.all(presses, fn(x) { x >= 0 }) {
+          let non_neg = list.all(presses, fn(x) { x >= 0 })
+          case
+            non_neg && verify_solution(buttons, target, presses, False, num)
+          {
             True -> {
-              case verify_solution(buttons, target, presses, False, num) {
-                True -> {
-                  let total = list.fold(presses, 0, fn(acc, x) { acc + x })
-                  case best {
-                    Ok(#(_, bs)) -> {
-                      case total < bs {
-                        True -> Ok(#(presses, total))
-                        False -> best
-                      }
-                    }
-                    Error(_) -> Ok(#(presses, total))
-                  }
-                }
-                False -> best
+              let total = list.fold(presses, 0, fn(acc, x) { acc + x })
+              case best {
+                Some(#(_, bs)) if total >= bs -> best
+                _ -> Some(#(presses, total))
               }
             }
             False -> best
@@ -819,7 +799,7 @@ fn dfs_incremental(
           update_congruences(val, idx, congs_meta, congs_by_var, sums, counts)
         case fail {
           True -> best_acc
-          False -> {
+          False ->
             dfs_incremental(
               idx + 1,
               free_count,
@@ -836,7 +816,6 @@ fn dfs_incremental(
               best_acc,
               num,
             )
-          }
         }
       })
     }
@@ -859,17 +838,15 @@ fn enumerate_feasible_incremental(
       }
     }
     _ -> {
-      let ranges =
-        list.map(compute_free_bounds(mat, free_ixs), fn(b) {
-          let hi_capped = int.min(b.0 + 10_000, b.1)
-          list.range(b.0, hi_capped)
-        })
+      let bounds = compute_free_bounds(free_ixs, buttons, target)
+      let ranges = list.map(bounds, fn(b) { list.range(b.0, b.1) })
       let congrs = build_congruences(mat, free_ixs)
       let #(congs_meta, congs_by_var) =
         build_cong_index(congrs, list.length(free_ixs))
       let vars_init = list.repeat(0, list.length(free_ixs))
       let sums_init = list.repeat(0, list.length(congs_meta))
       let counts_init = list.repeat(0, list.length(congs_meta))
+
       case
         dfs_incremental(
           0,
@@ -884,25 +861,24 @@ fn enumerate_feasible_incremental(
           free_cols,
           buttons,
           target,
-          Error("nil"),
+          None,
           num,
         )
       {
-        Ok(#(presses, _)) -> presses
-        Error(_) -> list.repeat(0, list.length(free_cols))
+        Some(#(presses, _)) -> presses
+        None -> list.repeat(0, list.length(free_cols))
       }
     }
   }
 }
 
-pub fn solution2(lst: List(Data)) -> Result(Rat, Data) {
+pub fn solution2(lst: List(Data)) -> Result(#(Int, Int), Data) {
   list.try_fold(lst, #(0, 0), fn(acc, n) {
     let #(ttl, ind) = acc
     let #(re, free) = reduced_form_rat(n.target, n.buttons)
     let sol = enumerate_feasible_incremental(re, free, n.buttons, n.target, ind)
-    let total = list.fold(sol, 0, fn(acc, x) { acc + x })
-    let ok = verify_solution(n.buttons, n.target, sol, True, ind)
-    case ok {
+    let total = list.fold(sol, 0, fn(s_acc, x) { s_acc + x })
+    case verify_solution(n.buttons, n.target, sol, True, ind) {
       True -> Ok(#(ttl + total, ind + 1))
       False -> Error(n)
     }
