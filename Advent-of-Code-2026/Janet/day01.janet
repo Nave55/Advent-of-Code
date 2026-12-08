@@ -1,5 +1,5 @@
 (defn sort-by-freq [xs] (map first (sorted-by |(- ($ 1)) xs)))
-(defn counts [xs] (sort-by-freq (seq [[k v] :pairs xs] [k (length v)])))
+(defn counts [xs] (sort-by-freq (seq [[k v] :pairs xs] [k v])))
 
 (defn main [&]
   (def s_vals
@@ -8,7 +8,7 @@
          (string/split "\n")
          (map string/trimr)
          (map scan-number)
-         (group-by identity)
+         (frequencies)
          (counts)))
 
   (print "Part 1: " (product (array/slice s_vals 0 3)))
