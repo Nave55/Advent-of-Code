@@ -1,32 +1,28 @@
-let fib n =
-  let rec loop n a b acc =
-    if n == 0 then List.rev acc else loop (n - 1) b (a + b) (a :: acc)
-  in
-  loop n 0 1 []
+(def input-peg
+  ~{:main (split "\n" (+ :seed-line :start-line :pass-line (any :s)))
+    :seed-line (* "Seed: " (<- :a+))
+    :start-line (* "Password start: " (/ (number :d+) ,dec))
+    :pass-line (* "Password length: " (number :d+))})
 
-let rec iter lst fn =
-  match lst with
-  | [] -> ()
-  | x :: xs ->
-      let _ = fn x in
-      iter xs fn
+(defn step-len [l n] (+ l (div (* n (+ n 1)) 2)))
+(defn find-n [diff] (math/floor (/ (- (math/sqrt (+ (* 8 diff) 1)) 1) 2)))
 
-let mp lst fn = List.fold_left (fun acc x -> acc + fn x) 0 lst
+(defn char-at [seed target-idx]
+  (def l (length seed))
+  (var idx target-idx)
+  (while (>= idx l)
+    (def n (find-n (- idx l)))
+    (def offset (- idx (step-len l n)))
+    (set idx (- (* 2 n) offset)))
+  (seed idx))
 
-let rec range_to s e = if s > e then [] else s :: range_to (s + 1) e
+(defn solve [seed start pass]
+  (def buf @"")
+  (for i 0 pass
+    (buffer/push-byte buf (char-at seed (+ start i))))
+  (string buf))
 
-let print_list lst =
-  Printf.printf "[";
-  let rec loop lst =
-    match lst with
-    | [] -> print_endline "]\n"
-    | [ x ] -> Printf.printf "%d]\n" x
-    | x :: xs ->
-        Printf.printf "%d, " x;
-        loop xs
-  in
-  loop lst
-
-let () =
-  print_list @@ fib 10;
-  print_int @@ mp (range_to 1 10) (fun x -> x)
+(defn main [&]
+  (def [seed start pass] (peg/match input-peg (slurp "input/day08.txt")))
+  (print "Part 1: " (solve seed start pass))
+  (print "Part 2: " (solve seed (+ start 100000000000000) pass)))
