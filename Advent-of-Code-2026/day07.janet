@@ -8,7 +8,6 @@
     :between (/ (* :name " is between " :name " and " :name) ,|[:between $0 $1 $2])})
 
 (defn collect-names [rules]
-  # "Return a list of every unique point name mentioned in rules."
   (def seen @{})
   (each r rules
     (match r
@@ -18,7 +17,6 @@
   (keys seen))
 
 (defn rule->row [rule name->col num-vars axis]
-  # "Convert one spatial rule into an augmented matrix row [c0 ... c_{n-1} rhs]."
   (def row (array/new-filled (+ num-vars 1) 0))
   (def rhs-col num-vars)
   (match rule
@@ -47,13 +45,11 @@
     (put rows j tmp)))
 
 (defn gauss-jordan! [rows num-vars]
-  # "Reduce matrix rows in-place to simplify variable relationships."
   (def num-rows (length rows))
   (def rhs-col num-vars)
   (var pivot-row 0)
 
   (for col 0 num-vars
-    # Find a non-zero pivot at or below pivot-row
     (var found nil)
     (for r pivot-row num-rows
       (when (not= (get-in rows [r col]) 0)
@@ -61,13 +57,10 @@
         (break)))
 
     (when found (swap-rows rows pivot-row found)
-
-      # Scale pivot row so the pivot entry becomes 1
       (def pivot-val (get-in rows [pivot-row col]))
       (for c col (+ rhs-col 1)
         (put-in rows [pivot-row c] (/ (get-in rows [pivot-row c]) pivot-val)))
 
-      # Eliminate this column from all other rows
       (for r 0 num-rows
         (when (not= r pivot-row)
           (def factor (get-in rows [r col]))
@@ -80,7 +73,6 @@
       (++ pivot-row))))
 
 (defn extract-values [rows names]
-  # "Collect values for variables isolated to a single non-zero term in a row."
   (def num-vars (length names))
   (def rhs-col num-vars)
   (def solved @{})
