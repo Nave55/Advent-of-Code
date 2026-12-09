@@ -1,12 +1,10 @@
-# Hamiltonian cycle with backtracking spaghetti code
-
 (def mask-of {(chr "#") -1 (chr ".") 0 (chr "|") 3 (chr "-") 12
               (chr "F") 10 (chr "7") 6 (chr "L") 9 (chr "J") 5})
 (def time-of {3 2 12 3 10 5 6 7 9 11 5 13})
 (def char-of {3 "|" 12 "-" 10 "F" 6 "7" 9 "L" 5 "J" 0 "."})
 
 (defn parse-grid [path]
-  (def lines (->> (slurp path) (string/split "\n") (map string/trim) (filter |(not (empty? $)))))
+  (def lines (->> (slurp path) (string/trim) (string/split "\n") (map string/trim)))
   (def rows (length lines))
   (def cols (length (first lines)))
   (def grid (array/new (* rows cols)))
@@ -27,18 +25,18 @@
     (def a (div id 2))
     [a (+ a (if (even? id) 1 cols))])
 
-  (for r 0 rows
-    (for c 0 cols
-      (def i (+ (* r cols) c))
-      (when (free i)
-        (when (and (< (+ c 1) cols) (free (+ i 1)))
-          (put e (* 2 i) 0)
-          (array/push (ce i) (* 2 i))
-          (array/push (ce (+ i 1)) (* 2 i)))
-        (when (and (< (+ r 1) rows) (free (+ i cols)))
-          (put e (+ 1 (* 2 i)) 0)
-          (array/push (ce i) (+ 1 (* 2 i)))
-          (array/push (ce (+ i cols)) (+ 1 (* 2 i)))))))
+  (loop [r :range [0 rows]
+         c :range [0 cols]
+         :let [i (+ (* r cols) c)]
+         :when (free i)]
+    (when (and (< (+ c 1) cols) (free (+ i 1)))
+      (put e (* 2 i) 0)
+      (array/push (ce i) (* 2 i))
+      (array/push (ce (+ i 1)) (* 2 i)))
+    (when (and (< (+ r 1) rows) (free (+ i cols)))
+      (put e (+ 1 (* 2 i)) 0)
+      (array/push (ce i) (+ 1 (* 2 i)))
+      (array/push (ce (+ i cols)) (+ 1 (* 2 i)))))
 
   (def deg (array/new-filled n 0))
   (def other (seq [i :range [0 n]] i))
@@ -142,13 +140,13 @@
   (defn pick-edge []
     (var best nil)
     (var best-key 1000)
-    (for i 0 n
-      (when (and (free i) (< (deg i) 2))
-        (def un (count |(= 0 (e $)) (ce i)))
-        (def key (+ (* 2 un) (if (= 1 (deg i)) 0 1)))
-        (when (< key best-key)
-          (set best-key key)
-          (set best i))))
+    (loop [i :range [0 n]
+           :when (and (free i) (< (deg i) 2))
+           :let [un (count |(= 0 (e $)) (ce i))
+                 key (+ (* 2 un) (if (= 1 (deg i)) 0 1))]
+           :when (< key best-key)]
+      (set best-key key)
+      (set best i))
     (when best (find |(= 0 (e $)) (ce best))))
 
   (defn search []
@@ -168,29 +166,23 @@
               (and (propagate) (search)))))
         false)))
 
-  (for i 0 n
-    (when (> (m i) 0)
-      (each [dir id] (cell-edges i)
-        (def want (not= 0 (band (m i) dir)))
-        (if id
-          (set-edge id (if want 1 -1))
-          (when want (set bad true))))))
-  (for i 0 n (when (free i) (array/push queue i)))
+  (loop [i :range [0 n]
+         :when (> (m i) 0)]
+    (each [dir id] (cell-edges i)
+      (def want (not= 0 (band (m i) dir)))
+      (if id
+        (set-edge id (if want 1 -1))
+        (when want (set bad true)))))
+  (loop [i :range [0 n] :when (free i)] (array/push queue i))
 
   (if (not (propagate))
     (print "Invalid initial grid")
     (do
       (printf "Part 1: %d" (score))
       (set cyc true)
-      (for i 0 n (when (free i) (array/push queue i)))
+      (loop [i :range [0 n] :when (free i)] (array/push queue i))
       (if (and (propagate) (search))
-        (do
-          (printf "Part 2: %d" (score))
-          (when (<= rows 12)
-            (for r 0 rows
-              (print (string/join
-                       (seq [c :range [0 cols] :let [i (+ (* r cols) c)]]
-                         (if (free i) (char-of (mask-at i)) "#")))))))
+        (print "Part 2: " (score))
         (print "Part 2: No solution")))))
 
 (defn main [& args] (run-all (parse-grid "input/day09.txt")))
