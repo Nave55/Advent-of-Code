@@ -45,14 +45,6 @@
       (++ diags)))
   (print "Part 2: " (div diags 2)))
 
-(defmacro time-it [label & body]
-  ~(do
-     (def t0 (os/clock :monotonic))
-     (def res (do ,;body))
-     (def elapsed (* 1000 (- (os/clock :monotonic) t0)))
-     (printf "%s: %.3f ms" ,label elapsed)
-     res))
-
 (defn main [&]
   (def state
     (->> "input/day03.txt"
@@ -61,5 +53,5 @@
          (string/split "\n")
          (map string/trimr)
          (parse-grid)))
-  # (pt1 state)
-  (time-it "pt2" (pt2 state)))
+  (pt1 state)
+  (pt2 state))

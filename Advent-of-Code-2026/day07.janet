@@ -57,6 +57,7 @@
         (break)))
 
     (when found (swap-rows rows pivot-row found)
+
       (def pivot-val (get-in rows [pivot-row col]))
       (for c col (+ rhs-col 1)
         (put-in rows [pivot-row c] (/ (get-in rows [pivot-row c]) pivot-val)))

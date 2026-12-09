@@ -65,33 +65,21 @@
     [(math/round (+ x1 (* ax dr) (* bx dc)))
      (math/round (+ y1 (* ay dr) (* by dc)))]))
 
-(defmacro time-it [label & body]
-  (def $t0 (gensym))
-  (def $res (gensym))
-  (def $ms (gensym))
-  ~(do
-     (def ,$t0 (os/clock :monotonic))
-     (def ,$res (do ,;body))
-     (def ,$ms (* 1000 (- (os/clock :monotonic) ,$t0)))
-     (printf "%s: %.3f ms" ,label ,$ms)
-     ,$res))
-
 (defn main [& args]
-  (time-it "Day 6 speed"
-           (def input (slurp "input/day06.txt"))
-           (def targets @{1 [47 30]
-                          2 [29 59]
-                          3 [56 35]})
+  (def input (slurp "input/day06.txt"))
+  (def targets @{1 [47 30]
+                 2 [29 59]
+                 3 [56 35]})
 
-           (def adj (parse-graph input))
-           (def {:pos pos :grid grid :size n} (build-grid adj))
+  (def adj (parse-graph input))
+  (def {:pos pos :grid grid :size n} (build-grid adj))
 
-           (def mid (div n 2))
-           (print "Part 1: " (grid [mid mid]))
+  (def mid (div n 2))
+  (print "Part 1: " (grid [mid mid]))
 
-           (def transform
-             (solve-affine (pos 1) (targets 1)
-                           (pos 2) (targets 2)
-                           (pos 3) (targets 3)))
-           (def [x y] (transform (pos 2026)))
-           (printf "Part 2: %d,%d" x y)))
+  (def transform
+    (solve-affine (pos 1) (targets 1)
+                  (pos 2) (targets 2)
+                  (pos 3) (targets 3)))
+  (def [x y] (transform (pos 2026)))
+  (printf "Part 2: %d,%d" x y))
