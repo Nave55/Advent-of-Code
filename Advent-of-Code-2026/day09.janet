@@ -29,14 +29,14 @@
          c :range [0 cols]
          :let [i (+ (* r cols) c)]
          :when (free i)]
-    (when (and (< (+ c 1) cols) (free (+ i 1)))
+    (when (and (< (+ c 1) cols) (free (inc i)))
       (put e (* 2 i) 0)
       (array/push (ce i) (* 2 i))
-      (array/push (ce (+ i 1)) (* 2 i)))
+      (array/push (ce (inc i)) (* 2 i)))
     (when (and (< (+ r 1) rows) (free (+ i cols)))
-      (put e (+ 1 (* 2 i)) 0)
-      (array/push (ce i) (+ 1 (* 2 i)))
-      (array/push (ce (+ i cols)) (+ 1 (* 2 i)))))
+      (put e (inc (* 2 i)) 0)
+      (array/push (ce i) (inc (* 2 i)))
+      (array/push (ce (+ i cols)) (inc (* 2 i)))))
 
   (def deg (array/new-filled n 0))
   (def other (seq [i :range [0 n]] i))
@@ -72,8 +72,8 @@
               (if (and (= oa b) cyc (not= next-edges nfree))
                 (set bad true)
                 (do
-                  (tput deg a (+ 1 (deg a)))
-                  (tput deg b (+ 1 (deg b)))
+                  (tput deg a (inc (deg a)))
+                  (tput deg b (inc (deg b)))
                   (tput state 0 next-edges)
                   (when (not= oa b)
                     (tput other oa ob)
@@ -105,10 +105,10 @@
   (defn cell-edges [i]
     (def r (div i cols))
     (def c (% i cols))
-    [[1 (when (> r 0) (+ 1 (* 2 (- i cols))))]
-     [2 (when (< (+ r 1) rows) (+ 1 (* 2 i)))]
+    [[1 (when (> r 0) (inc (* 2 (- i cols))))]
+     [2 (when (< (inc r) rows) (inc (* 2 i)))]
      [4 (when (> c 0) (* 2 (- i 1)))]
-     [8 (when (< (+ c 1) cols) (* 2 i))]])
+     [8 (when (< (inc c) cols) (* 2 i))]])
 
   (defn mask-at [i]
     (var mk 0)
@@ -166,8 +166,7 @@
               (and (propagate) (search)))))
         false)))
 
-  (loop [i :range [0 n]
-         :when (> (m i) 0)]
+  (loop [i :range [0 n] :when (> (m i) 0)]
     (each [dir id] (cell-edges i)
       (def want (not= 0 (band (m i) dir)))
       (if id
